@@ -19,7 +19,8 @@ PORT=3000                            # Port number for the API server
 NODE_ENV=development                 # Environment (development/production)
 
 # Authentication
-API_KEY=your_api_key_here           # API key for client authentication
+JWT_SECRET=your_jwt_secret_here      # Secret for signing JWT tokens
+SESSION_SECRET=your_session_secret   # Secret for session management
 OPENAI_KEY=your_openai_api_key_here # OpenAI API key for moderation
 
 # Database
@@ -33,7 +34,11 @@ If environment variables are not set, the application falls back to `src/config/
 ```json
 {
   "port": 3000,
-  "apiKey": "your_api_key_here",
+  "oauth": {
+    "tokenExpiration": 3600,
+    "refreshTokenExpiration": 2592000,
+    "allowedScopes": ["read", "write", "admin"]
+  },
   "openaiKey": "your_openai_api_key_here",
   "databaseUri": "your_mongodb_uri_here",
   "environment": "development"
@@ -53,8 +58,17 @@ If environment variables are not set, the application falls back to `src/config/
 
 | Option | Description | Default | Required |
 |--------|-------------|---------|----------|
-| API_KEY | Authentication key for API access | None | Yes |
+| JWT_SECRET | Secret for JWT token signing | None | Yes |
+| SESSION_SECRET | Secret for session management | None | Yes |
 | OPENAI_KEY | OpenAI API key for moderation | None | Yes |
+
+### OAuth Configuration
+
+| Option | Description | Default | Required |
+|--------|-------------|---------|----------|
+| tokenExpiration | Token lifetime in seconds | 3600 | No |
+| refreshTokenExpiration | Refresh token lifetime in seconds | 2592000 | No |
+| allowedScopes | Array of allowed OAuth scopes | ["read", "write", "admin"] | No |
 
 ### Database Configuration
 
@@ -72,6 +86,7 @@ PORT=3000
 - Detailed error messages
 - Debug logging enabled
 - CORS allows all origins
+- Token expiration extended for testing
 
 ### Production Environment
 ```plaintext
@@ -82,23 +97,27 @@ PORT=80
 - Production-level logging
 - Strict CORS settings
 - Enhanced security measures
+- Standard token expiration
 
 ## Security Considerations
 
-1. **API Key Storage**
-   - Never commit API keys to version control
-   - Use environment variables in production
-   - Rotate keys periodically
+1. **OAuth Secrets**
+   - Use strong, unique secrets for JWT and sessions
+   - Never commit secrets to version control
+   - Rotate secrets periodically
+   - Use secure secret generation methods
 
 2. **Database Security**
    - Use strong MongoDB credentials
    - Enable MongoDB authentication
    - Restrict database access to necessary IPs
+   - Implement proper indexes for OAuth collections
 
 3. **Environment Variables**
    - Use `.env` file for local development
    - Use secure secrets management in production
    - Keep `.env` in `.gitignore`
+   - Separate secrets for different environments
 
 ## Logging Configuration
 
@@ -127,6 +146,15 @@ CORS_ORIGIN=*           # Allowed origins
 CORS_METHODS=GET,POST   # Allowed methods
 ```
 
+## OAuth Client Management
+
+OAuth client credentials can be managed through environment variables:
+
+```plaintext
+ADMIN_CLIENT_ID=admin       # Admin client ID for management
+ADMIN_CLIENT_SECRET=secret  # Admin client secret
+```
+
 ## Troubleshooting
 
 ### Common Configuration Issues
@@ -135,11 +163,13 @@ CORS_METHODS=GET,POST   # Allowed methods
    - Check DATABASE_URI format
    - Verify MongoDB credentials
    - Check network connectivity
+   - Verify OAuth collections exist
 
 2. **Authentication Failures**
-   - Verify API_KEY is set correctly
-   - Check client request headers
-   - Verify OPENAI_KEY validity
+   - Verify JWT_SECRET is set
+   - Check token expiration
+   - Verify client credentials
+   - Check scope permissions
 
 3. **Port Conflicts**
    - Check if PORT is already in use
@@ -155,3 +185,6 @@ CORS_METHODS=GET,POST   # Allowed methods
 5. Document all custom configurations
 6. Regular security audits
 7. Backup configurations securely
+8. Rotate secrets periodically
+9. Monitor token usage and expiration
+10. Implement proper client credential management

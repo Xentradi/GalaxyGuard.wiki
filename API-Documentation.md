@@ -4,13 +4,80 @@ This document provides detailed information about all available endpoints in the
 
 ## Authentication
 
-All API endpoints require the following headers:
-- `x-api-key`: Your API authentication key
+The API uses OAuth 2.0 Client Credentials flow for authentication. All API endpoints (except auth endpoints) require:
+- `Authorization`: Bearer token obtained through OAuth
 - `x-user-id`: The ID of the user making the request
 
 Example:
 ```bash
-curl -H "x-api-key: your_api_key_here" -H "x-user-id: user123" http://localhost:3000/api/messages
+curl -H "Authorization: Bearer your_access_token" -H "x-user-id: user123" http://localhost:3000/api/messages
+```
+
+### Auth Endpoints
+
+#### POST /auth/clients
+Create new OAuth client credentials.
+
+**Request Headers:**
+```
+Content-Type: application/json
+```
+
+**Request Body:**
+```json
+{
+  "name": "YourServiceName",
+  "scope": ["read", "write"]
+}
+```
+
+**Response:**
+```json
+{
+  "clientId": "generated_client_id",
+  "clientSecret": "generated_client_secret",
+  "name": "YourServiceName",
+  "scope": ["read", "write"]
+}
+```
+
+#### POST /auth/oauth/token
+Obtain an access token.
+
+**Request Headers:**
+```
+Content-Type: application/json
+```
+
+**Request Body:**
+```json
+{
+  "grant_type": "client_credentials",
+  "client_id": "your_client_id",
+  "client_secret": "your_client_secret"
+}
+```
+
+**Response:**
+```json
+{
+  "access_token": "your_access_token",
+  "token_type": "Bearer",
+  "expires_in": 3600
+}
+```
+
+#### DELETE /auth/clients/:clientId
+Revoke client access.
+
+**Request Headers:**
+```
+Authorization: Bearer admin_access_token
+```
+
+**Response:**
+```
+204 No Content
 ```
 
 ## API Endpoints
@@ -23,7 +90,7 @@ Store chat messages without moderation.
 **Request Headers:**
 ```
 Content-Type: application/json
-x-api-key: your_api_key_here
+Authorization: Bearer your_access_token
 x-user-id: user123
 ```
 
@@ -62,7 +129,7 @@ Moderate content without storing it.
 **Request Headers:**
 ```
 Content-Type: application/json
-x-api-key: your_api_key_here
+Authorization: Bearer your_access_token
 x-user-id: user123
 ```
 
@@ -103,7 +170,7 @@ Store and moderate chat messages in one operation.
 **Request Headers:**
 ```
 Content-Type: application/json
-x-api-key: your_api_key_here
+Authorization: Bearer your_access_token
 x-user-id: user123
 ```
 
@@ -156,7 +223,7 @@ Retrieve messages for a specific channel.
 
 **Request Headers:**
 ```
-x-api-key: your_api_key_here
+Authorization: Bearer your_access_token
 x-user-id: user123
 ```
 
@@ -191,7 +258,7 @@ Retrieve messages for AI training purposes.
 
 **Request Headers:**
 ```
-x-api-key: your_api_key_here
+Authorization: Bearer your_access_token
 x-user-id: user123
 ```
 
@@ -237,7 +304,7 @@ All endpoints may return the following error responses:
 ```json
 {
   "error": "Unauthorized",
-  "message": "Invalid API key"
+  "message": "Invalid or expired token"
 }
 ```
 
@@ -245,7 +312,7 @@ All endpoints may return the following error responses:
 ```json
 {
   "error": "Forbidden",
-  "message": "Access denied"
+  "message": "Insufficient scope"
 }
 ```
 
@@ -268,8 +335,8 @@ All endpoints may return the following error responses:
 ## Rate Limiting
 
 The API implements rate limiting to prevent abuse. The default limits are:
-- 100 requests per minute per API key
-- 1000 requests per hour per API key
+- 100 requests per minute per client
+- 1000 requests per hour per client
 
 When rate limit is exceeded, the API returns:
 ```json
@@ -281,10 +348,12 @@ When rate limit is exceeded, the API returns:
 
 ## Best Practices
 
-1. Always include required headers
-2. Implement proper error handling
-3. Use appropriate content types
-4. Handle rate limiting gracefully
+1. Securely store client credentials
+2. Implement token refresh logic
+3. Use appropriate scopes
+4. Handle token expiration gracefully
 5. Validate request parameters
 6. Monitor API response times
 7. Implement retry logic for failures
+8. Keep tokens secure
+9. Rotate client credentials periodically

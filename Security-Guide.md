@@ -1,253 +1,147 @@
 # Security Guide
 
-This guide outlines the security measures and best practices implemented in the Galaxy Moderation API.
+## OAuth 2.0 Authentication
 
-## Authentication
+The Galaxy Moderation API uses OAuth 2.0 Client Credentials flow for secure service-to-service authentication. This provides enhanced security over static API keys by implementing token expiration, scope-based access control, and unique credentials per service.
 
-### API Key Authentication
+### Setting Up Client Credentials
 
-All requests must include:
-- `x-api-key` header with valid API key
-- `x-user-id` header for request attribution
+Each service that needs to interact with the Galaxy Moderation API must obtain its own client credentials.
+
+#### Creating New Client Credentials
+
+```bash
+curl -X POST http://localhost:3000/auth/clients \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "YourServiceName",
+    "scope": ["read", "write"]
+  }'
+```
+
+The response will include:
+- `client_id`: Your unique client identifier
+- `client_secret`: Your client secret (only shown once - store securely!)
+- `name`: Your service name
+- `scope`: Granted access scopes
+
+⚠️ **Important**: Store your client secret securely. It cannot be retrieved if lost.
+
+### Authentication Flow
+
+#### 1. Obtaining Access Tokens
+
+Request an access token using your client credentials:
+
+```bash
+curl -X POST http://localhost:3000/auth/oauth/token \
+  -H "Content-Type: application/json" \
+  -d '{
+    "grant_type": "client_credentials",
+    "client_id": "YOUR_CLIENT_ID",
+    "client_secret": "YOUR_CLIENT_SECRET"
+  }'
+```
+
+The response includes:
+- `access_token`: Use this token for API requests
+- `token_type`: Always "Bearer"
+- `expires_in`: Token lifetime in seconds (3600 = 1 hour)
+
+#### 2. Making API Requests
+
+All API requests require:
+1. Authorization header with the Bearer token
+2. User identifier header
 
 Example:
 ```bash
-curl -H "x-api-key: your_api_key_here" -H "x-user-id: user123" http://localhost:3000/api/messages
+curl http://localhost:3000/api/your-endpoint \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  -H "x-user-id: user123"
 ```
 
-### API Key Management
+### Access Scopes
 
-1. **Generation**
-   - Use cryptographically secure random generation
-   - Minimum length of 32 characters
-   - Include mix of characters and numbers
+Available scopes:
+- `read`: Read-only access to moderation data
+- `write`: Ability to submit content for moderation
+- `admin`: Full access including client management
 
-2. **Storage**
-   - Store keys securely using environment variables
-   - Never commit keys to version control
-   - Use secure secrets management in production
+Request only the scopes your service needs.
 
-3. **Rotation**
-   - Implement regular key rotation
-   - Support multiple active keys during rotation
-   - Maintain key rotation audit logs
+### Security Features
 
-## Data Security
+1. **Token Expiration**
+   - Access tokens expire after 1 hour
+   - Requires regular token refresh
+   - Limits impact of token exposure
 
-### Database Security
+2. **Unique Credentials**
+   - Each service gets its own credentials
+   - Allows fine-grained access control
+   - Simplifies credential rotation
 
-1. **Connection Security**
-   - Use encrypted connections (SSL/TLS)
-   - Implement connection pooling
-   - Set appropriate timeouts
+3. **Scope-Based Access**
+   - Granular permission control
+   - Principle of least privilege
+   - Prevents unauthorized access
 
-2. **Access Control**
-   - Use principle of least privilege
-   - Implement role-based access
-   - Regular permission audits
+4. **Token Revocation**
+   - Immediate client access revocation
+   - Useful for compromised credentials
+   - No service disruption for others
 
-3. **Data Encryption**
-   - Encrypt sensitive data at rest
-   - Use secure encryption algorithms
-   - Implement key management
+5. **Secure Storage**
+   - Client secrets hashed in database
+   - Session management for enhanced security
+   - Environment variable configuration
 
-### Input Validation
+### Environment Configuration
 
-1. **Request Validation**
-   - Validate all input parameters
-   - Sanitize user input
-   - Implement request size limits
-
-2. **Content Validation**
-   - Validate content types
-   - Check file uploads
-   - Implement content scanning
-
-## Rate Limiting
-
-### Implementation
-
-1. **Request Limits**
-   - 100 requests per minute per API key
-   - 1000 requests per hour per API key
-   - Configurable limits per endpoint
-
-2. **Response Headers**
-   - `X-RateLimit-Limit`
-   - `X-RateLimit-Remaining`
-   - `X-RateLimit-Reset`
-
-### Rate Limit Response
-```json
-{
-  "error": "Too Many Requests",
-  "message": "Rate limit exceeded",
-  "resetTime": "2023-12-20T12:00:00Z"
-}
+Required environment variables:
+```env
+JWT_SECRET=your-secure-jwt-secret
+SESSION_SECRET=your-secure-session-secret
+NODE_ENV=development
+PORT=3000
 ```
 
-## Error Handling
+### Best Practices
 
-### Security Error Responses
+1. **Credential Management**
+   - Store client credentials securely
+   - Never commit credentials to source control
+   - Rotate credentials periodically
 
-1. **Authentication Errors**
-```json
-{
-  "error": "Unauthorized",
-  "message": "Invalid API key"
-}
-```
+2. **Token Handling**
+   - Implement token refresh logic
+   - Handle token expiration gracefully
+   - Use secure storage for tokens
 
-2. **Authorization Errors**
-```json
-{
-  "error": "Forbidden",
-  "message": "Insufficient permissions"
-}
-```
+3. **Error Handling**
+   - Implement proper error handling
+   - Monitor for authentication failures
+   - Log security events for auditing
 
-3. **Validation Errors**
-```json
-{
-  "error": "Bad Request",
-  "message": "Invalid input parameters",
-  "details": [
-    {
-      "field": "content",
-      "error": "Content length exceeds maximum"
-    }
-  ]
-}
-```
+4. **Security Monitoring**
+   - Monitor for unusual access patterns
+   - Track failed authentication attempts
+   - Set up alerts for suspicious activity
 
-## Network Security
+### Migrating from API Keys
 
-### TLS Configuration
+If you're currently using the old API key authentication:
 
-1. **Protocol Support**
-   - TLS 1.2 and 1.3 only
-   - Strong cipher suites
-   - Perfect forward secrecy
+1. Create new client credentials for your service
+2. Update your service to use OAuth authentication
+3. Test the new authentication in a staging environment
+4. Deploy the changes to production
+5. Once confirmed working, remove old API key usage
 
-2. **Certificate Management**
-   - Regular certificate rotation
-   - Certificate pinning
-   - OCSP stapling
+### Support
 
-### CORS Configuration
-
-1. **Headers**
-```javascript
-{
-  "Access-Control-Allow-Origin": "trusted-domain.com",
-  "Access-Control-Allow-Methods": "GET, POST",
-  "Access-Control-Allow-Headers": "Content-Type, x-api-key, x-user-id"
-}
-```
-
-2. **Options**
-   - Whitelist allowed origins
-   - Restrict HTTP methods
-   - Validate CORS preflight
-
-## Logging and Monitoring
-
-### Security Logging
-
-1. **Event Logging**
-   - Authentication attempts
-   - Authorization failures
-   - Rate limit violations
-   - Input validation failures
-
-2. **Audit Logging**
-   - API key usage
-   - Configuration changes
-   - Permission changes
-
-### Security Monitoring
-
-1. **Real-time Alerts**
-   - Multiple failed authentications
-   - Unusual request patterns
-   - Rate limit breaches
-
-2. **Security Metrics**
-   - Authentication success rate
-   - Rate limit utilization
-   - Error response distribution
-
-## Security Best Practices
-
-### Development
-
-1. **Code Security**
-   - Regular dependency updates
-   - Security code reviews
-   - Automated security testing
-
-2. **Version Control**
-   - Protected branches
-   - Signed commits
-   - Regular security audits
-
-### Deployment
-
-1. **Environment Security**
-   - Secure configuration management
-   - Environment separation
-   - Regular security patches
-
-2. **Container Security**
-   - Minimal base images
-   - No root processes
-   - Regular image scanning
-
-### Operations
-
-1. **Access Management**
-   - Role-based access control
-   - Regular access reviews
-   - Audit logging
-
-2. **Incident Response**
-   - Security incident playbooks
-   - Response team contacts
-   - Recovery procedures
-
-## Security Checklist
-
-### Implementation
-- [ ] API key authentication
-- [ ] Input validation
-- [ ] Rate limiting
-- [ ] Error handling
-- [ ] TLS configuration
-- [ ] CORS setup
-- [ ] Logging implementation
-- [ ] Monitoring setup
-
-### Regular Maintenance
-- [ ] Dependency updates
-- [ ] Security patches
-- [ ] Certificate rotation
-- [ ] Access reviews
-- [ ] Security audits
-- [ ] Incident response testing
-
-## Additional Resources
-
-1. **Security Documentation**
-   - API security guidelines
-   - Authentication documentation
-   - Error handling guide
-
-2. **Security Tools**
-   - Security testing tools
-   - Monitoring solutions
-   - Logging platforms
-
-3. **Security Policies**
-   - Security requirements
-   - Compliance guidelines
-   - Incident response procedures
+For security-related issues or questions:
+1. Check the error responses for specific issues
+2. Review the logs for detailed error information
+3. Contact the system administrator for credential management
