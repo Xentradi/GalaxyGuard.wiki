@@ -1,95 +1,102 @@
 # Installation Guide
 
-This guide walks you through the process of setting up the Galaxy Moderation API on your system.
+This guide provides step-by-step instructions for setting up the Galaxy Moderation API.
 
 ## Prerequisites
 
-Before installing the Galaxy Moderation API, ensure you have the following:
-
 - Node.js (Latest LTS version recommended)
 - MongoDB installed and running
-- Git for version control
-- An OpenAI API key
-- A secure environment for storing sensitive configuration
+- OpenAI API key
+- Git (for cloning the repository)
 
 ## Installation Steps
 
 1. **Clone the Repository**
-   ```bash
-   git clone https://github.com/Xentradi/Galaxy.git
-   cd Galaxy
-   ```
+```bash
+git clone <repository-url>
+cd GalaxyGuard
+```
 
 2. **Install Dependencies**
-   ```bash
-   npm install
-   ```
+```bash
+npm install
+```
 
-3. **Environment Setup**
-   Create a `.env` file in the root directory with the following structure:
-   ```plaintext
-   PORT=3000
-   API_KEY=your_api_key_here
-   OPENAI_KEY=your_openai_api_key_here
-   DATABASE_URI=your_mongodb_uri_here
-   ```
+3. **Environment Configuration**
+Create a `.env` file in the root directory using `.env-sample` as a template:
+
+```env
+PORT=3000
+API_KEY=your_api_key_here
+OPENAI_KEY=your_openai_api_key_here
+DATABASE_URI=your_mongodb_uri_here
+SESSION_SECRET=your_session_secret_here
+NODE_ENV=development
+```
+
+Required environment variables:
+- `PORT`: The port number for the server (default: 3000)
+- `API_KEY`: Your custom API key for authentication
+- `OPENAI_KEY`: Your OpenAI API key for moderation services
+- `DATABASE_URI`: MongoDB connection string
+- `SESSION_SECRET`: Secret for session management
+- `NODE_ENV`: Application environment (development/production)
 
 4. **Database Setup**
-   - Ensure MongoDB is running on your system
-   - The application will automatically create necessary collections on first run
+- Ensure MongoDB is running on your system
+- The application will automatically create necessary collections on startup
 
-5. **Verify Installation**
-   ```bash
-   node index.js
-   ```
-   The server should start and listen on the configured port (default: 3000)
+5. **Start the Server**
 
-## Configuration Files
+Development mode:
+```bash
+npm run dev
+```
 
-The application uses two main configuration approaches:
+Production mode:
+```bash
+npm start
+```
 
-1. Environment Variables (Recommended)
-   - Use the `.env` file as shown above
-   - Environment variables take precedence over config.json
-
-2. Config File (Fallback)
-   - Located at `src/config/config.json`
-   - Used if environment variables are not set
-
-## Post-Installation Verification
+## Verification
 
 1. **Check Server Status**
-   ```bash
-   curl http://localhost:3000/health
-   ```
-   Should return a 200 OK response
+- Open your browser or use curl to verify the server is running:
+```bash
+curl http://localhost:3000/auth/status
+```
 
-2. **Test API Authentication**
-   ```bash
-   curl -H "x-api-key: your_api_key_here" -H "x-user-id: test_user" \
-        http://localhost:3000/api/messages
-   ```
-   Should return a valid response if authentication is configured correctly
+2. **Test Moderation API**
+- Make a test request to the moderation endpoint:
+```bash
+curl -X POST http://localhost:3000/api/moderate \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: your_api_key_here" \
+  -H "x-user-id: test_user" \
+  -d '{"content": "test message"}'
+```
 
-## Common Issues and Solutions
+## Troubleshooting
 
-### MongoDB Connection Issues
+Common issues and solutions:
+
+1. **MongoDB Connection Issues**
 - Verify MongoDB is running: `mongosh`
-- Check DATABASE_URI in .env file
+- Check DATABASE_URI in .env
 - Ensure network connectivity to MongoDB server
 
-### API Key Issues
-- Verify OPENAI_KEY is valid and active
-- Check API_KEY matches your configuration
-- Ensure all requests include required headers
+2. **OpenAI API Issues**
+- Verify OPENAI_KEY is valid
+- Check OpenAI service status
+- Review API response in server logs
 
-### Port Conflicts
-- If port 3000 is in use, modify PORT in .env file
+3. **Port Conflicts**
+- Change PORT in .env if 3000 is in use
 - Check for other services using the same port
 
 ## Next Steps
 
 After successful installation:
-1. Review the [Configuration Guide](Configuration-Guide) for detailed settings
-2. Check the [API Documentation](API-Documentation) to start using the endpoints
-3. Implement proper security measures as described in the [Security Guide](Security-Guide)
+1. Review the [Configuration Guide](Configuration-Guide) for system customization
+2. Check the [Security Guide](Security-Guide) for securing your deployment
+3. Explore the [API Documentation](API-Documentation) for available endpoints

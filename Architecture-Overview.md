@@ -1,232 +1,161 @@
 # Architecture Overview
 
-This document provides a comprehensive overview of the Galaxy Moderation API's architecture, design patterns, and system components.
-
 ## System Architecture
 
-The Galaxy Moderation API follows a layered architecture pattern with clear separation of concerns:
+The Galaxy Moderation API follows a modular, layered architecture pattern with clear separation of concerns:
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                  API Layer                          │
-│  (Routes, Request Handling, Response Formatting)    │
-├─────────────────────────────────────────────────────┤
-│               Authentication Layer                  │
-│    (OAuth, Token Management, Authorization)        │
-├─────────────────────────────────────────────────────┤
-│               Controller Layer                      │
-│    (Business Logic, Request Processing)            │
-├─────────────────────────────────────────────────────┤
-│               Service Layer                         │
-│    (Core Business Logic, External Services)        │
-├─────────────────────────────────────────────────────┤
-│              Repository Layer                       │
-│    (Data Access, Database Operations)              │
-├─────────────────────────────────────────────────────┤
-│               Data Layer                           │
-│    (Database Models, Data Storage)                 │
-└─────────────────────────────────────────────────────┘
+src/
+├── config/         # Configuration and environment setup
+├── controllers/    # Request handlers and business logic
+├── middleware/     # Authentication and request processing
+├── models/         # Data models and constants
+├── repositories/   # Data access layer
+├── routes/         # API route definitions
+└── services/       # External service integrations
 ```
 
-## Component Overview
+## Core Components
 
-### 1. API Layer
-- **Location**: `src/routes/`
-- **Purpose**: Handle HTTP requests and route them to appropriate controllers
-- **Key Components**:
-  - `auth.js`: OAuth authentication endpoints
-  - `chatMessage.js`: Message storage endpoints
-  - `chatModeration.js`: Moderation endpoints
-  - `combined.js`: Combined operations endpoints
+### 1. Content Moderation Engine
+- Located in `src/controllers/moderationController.js`
+- Handles content analysis and action determination
+- Features:
+  - Severity analysis across multiple categories
+  - Context-aware moderation decisions
+  - User history consideration
+  - Action escalation based on previous infractions
 
-### 2. Authentication Layer
-- **Location**: `src/middleware/`, `src/services/`
-- **Purpose**: Handle OAuth authentication and authorization
-- **Key Components**:
-  - `authMiddleware.js`: Token validation and scope checking
-  - `authService.js`: Token management and client credentials
-  - `OAuthClient.js`: Client credentials model
+### 2. Authentication System
+- Located in `src/middleware/authMiddleware.js`
+- Provides:
+  - API key validation
+  - OAuth integration
+  - Session management
+  - User identification
 
-### 3. Controller Layer
-- **Location**: `src/controllers/`
-- **Purpose**: Process requests and coordinate business logic
-- **Key Components**:
-  - `chatMessageController.js`: Message handling logic
-  - `chatModerationController.js`: Moderation processing
-  - `moderationController.js`: Content moderation logic
-  - `userHistoryController.js`: User history management
+### 3. Data Layer
+- MongoDB-based storage
+- Repositories:
+  - UserHistory: Tracks user moderation history
+  - ChatMessage: Stores message content and moderation results
+  - OAuthClient: Manages OAuth client credentials
 
-### 4. Service Layer
-- **Location**: `src/services/`
-- **Purpose**: Implement core business logic and external service integration
-- **Key Components**:
-  - `authService.js`: OAuth token management
-  - `openAIService.js`: OpenAI API integration
-  - `userHistoryService.js`: User history management
-
-### 5. Repository Layer
-- **Location**: `src/repositories/`
-- **Purpose**: Handle data access and database operations
-- **Key Components**:
-  - `chatMessageRepository.js`: Message storage operations
-  - `userHistoryRepository.js`: User history storage
-
-### 6. Data Layer
-- **Location**: `src/models/`
-- **Purpose**: Define data models and database schemas
-- **Key Components**:
-  - `OAuthClient.js`: OAuth client credentials model
-  - `ChatMessage.js`: Message data model
-  - `UserHistory.js`: User history model
-  - `constants.js`: Shared constants
-
-## Design Patterns
-
-### 1. OAuth Authentication Pattern
-- Client Credentials flow for service-to-service auth
-- Token-based authentication
-- Scope-based authorization
-- Secure credential management
-
-### 2. Repository Pattern
-- Abstracts data access logic
-- Provides consistent interface for data operations
-- Enables easier testing and maintenance
-
-### 3. Service Layer Pattern
-- Encapsulates business logic
-- Manages external service integration
-- Provides reusable business operations
-
-### 4. Controller Pattern
-- Handles request/response lifecycle
-- Coordinates between services
-- Manages error handling and response formatting
+### 4. OpenAI Integration
+- Located in `src/services/openAIService.js`
+- Handles:
+  - Communication with OpenAI's moderation API
+  - Response processing
+  - Error handling
 
 ## Data Flow
 
-1. **Authentication Flow**:
-   ```
-   Client Credentials → OAuth Token Request → Token Validation → Protected Resource Access
-   ```
+1. **Request Processing**
+```mermaid
+graph LR
+    A[Client Request] --> B[Auth Middleware]
+    B --> C[Route Handler]
+    C --> D[Controller]
+    D --> E[Service/Repository]
+    E --> F[Database/External API]
+```
 
-2. **Request Flow**:
-   ```
-   Client Request → Auth Middleware → Route → Controller → Service → Repository → Database
-   ```
+2. **Moderation Flow**
+```mermaid
+graph TD
+    A[Content Received] --> B[OpenAI Analysis]
+    B --> C[Severity Analysis]
+    C --> D[User History Check]
+    D --> E[Context Evaluation]
+    E --> F[Action Determination]
+    F --> G[History Update]
+```
 
-3. **Response Flow**:
-   ```
-   Database → Repository → Service → Controller → Route → Client Response
-   ```
+## Key Design Patterns
 
-## Key Technologies
+1. **Repository Pattern**
+- Abstracts data access
+- Centralizes data operations
+- Example: `userHistoryRepository.js`
 
-1. **Runtime Environment**
-   - Node.js
-   - Express.js framework
+2. **Service Layer**
+- Encapsulates external service interactions
+- Provides clean interfaces
+- Example: `openAIService.js`
 
-2. **Database**
-   - MongoDB
-   - Mongoose ODM
+3. **Middleware Chain**
+- Sequential request processing
+- Authentication and validation
+- Example: `authMiddleware.js`
 
-3. **Authentication**
-   - OAuth 2.0
-   - JWT tokens
-   - Session management
+4. **Controller-Service Pattern**
+- Separates business logic from request handling
+- Improves testability and maintainability
+- Example: `moderationController.js`
 
-4. **External Services**
-   - OpenAI API for content moderation
+## Configuration Management
 
-## Error Handling
-
-The system implements a hierarchical error handling approach:
-
-1. **Authentication Errors**
-   - Token validation errors
-   - Scope validation errors
-   - Client credential errors
-
-2. **Application Errors**
-   - Custom error classes
-   - Standardized error responses
-   - Error logging and monitoring
-
-3. **Database Errors**
-   - Connection error handling
-   - Query error management
-   - Data validation errors
-
-4. **External Service Errors**
-   - OpenAI API error handling
-   - Retry mechanisms
-   - Fallback strategies
-
-## Scalability Considerations
-
-1. **Horizontal Scaling**
-   - Stateless design
-   - Load balancer ready
-   - Distributed database support
-
-2. **Performance Optimization**
-   - Database indexing
-   - Query optimization
-   - Token caching strategies
-
-3. **Resource Management**
-   - Connection pooling
-   - Rate limiting
-   - Resource cleanup
+- Environment-based configuration
+- Centralized config object
+- Flexible threshold management
+- Located in `src/config/config.js`
 
 ## Security Architecture
 
-1. **Authentication**
-   - OAuth 2.0 Client Credentials flow
-   - JWT token validation
-   - Secure session management
+1. **Authentication Layer**
+- API key validation
+- OAuth support
+- Session management
 
-2. **Authorization**
-   - Scope-based access control
-   - Resource-level permissions
-   - Channel-specific restrictions
+2. **Request Validation**
+- Input sanitization
+- Parameter validation
+- Rate limiting
 
-3. **Data Protection**
-   - Input sanitization
-   - Output encoding
-   - Sensitive data handling
-   - Secure credential storage
+3. **Error Handling**
+- Centralized error processing
+- Environment-aware error responses
+- Secure error logging
+
+## Scalability Considerations
+
+1. **Database Operations**
+- Indexed collections
+- Efficient query patterns
+- Pagination support
+
+2. **API Design**
+- RESTful endpoints
+- Stateless operations
+- Cache-friendly responses
+
+3. **Resource Management**
+- Connection pooling
+- Rate limiting
+- Request timeouts
 
 ## Monitoring and Logging
 
-1. **System Monitoring**
-   - Performance metrics
-   - Error tracking
-   - Resource utilization
-   - Authentication events
+- Request logging
+- Error tracking
+- Performance metrics
+- Moderation analytics
 
-2. **Application Logging**
-   - Request/response logging
-   - Error logging
-   - Audit trails
-   - Authentication logging
+## Future Extensibility
 
-## Future Considerations
+The architecture supports future enhancements:
 
-1. **Scalability Improvements**
-   - Microservices architecture
-   - Event-driven design
-   - Token caching layer
+1. **New Moderation Sources**
+- Pluggable moderation services
+- Multiple AI provider support
+- Custom rule engines
 
-2. **Feature Additions**
-   - Additional OAuth grant types
-   - Enhanced scope management
-   - Custom moderation rules
-   - Machine learning integration
-   - Real-time analytics
+2. **Additional Features**
+- Real-time notifications
+- Automated appeals
+- Advanced analytics
 
-3. **Technical Debt**
-   - Code optimization
-   - Documentation updates
-   - Test coverage
-   - Security auditing
+3. **Integration Options**
+- Webhook support
+- Event streaming
+- Custom plugins

@@ -1,227 +1,316 @@
 # Development Guide
 
-This guide provides information for developers working with the Galaxy Moderation API codebase.
+## Getting Started
 
-## Project Structure
+### Development Environment Setup
+
+1. **Prerequisites**
+   - Node.js (Latest LTS version)
+   - MongoDB
+   - Git
+   - Your favorite code editor (VSCode recommended)
+
+2. **Initial Setup**
+```bash
+# Clone repository
+git clone <repository-url>
+cd GalaxyGuard
+
+# Install dependencies
+npm install
+
+# Set up environment
+cp .env-sample .env
+# Edit .env with your configuration
+
+# Start development server
+npm run dev
+```
+
+## Code Structure
 
 ```
-Galaxy/
-├── src/
-│   ├── config/          # Configuration files
-│   ├── controllers/     # Request handlers
-│   ├── models/          # Data models
-│   ├── repositories/    # Data access layer
-│   ├── routes/          # API routes
-│   ├── services/        # Business logic
-│   └── index.js         # Application entry point
-├── tests/               # Test files
-├── .env                 # Environment variables
-├── .gitignore          # Git ignore file
-├── package.json         # Project dependencies
-└── README.md           # Project documentation
+src/
+├── config/         # Configuration files
+├── controllers/    # Business logic
+├── middleware/     # Request processors
+├── models/         # Data models
+├── repositories/   # Data access
+├── routes/         # API routes
+└── services/       # External services
 ```
 
-## Development Setup
+## Coding Standards
 
-1. **Clone Repository**
-   ```bash
-   git clone https://github.com/Xentradi/Galaxy.git
-   cd Galaxy
-   ```
+### JavaScript/Node.js
 
-2. **Install Dependencies**
-   ```bash
-   npm install
-   ```
+1. **Style Guide**
+   - Use ES6+ features
+   - Follow Airbnb JavaScript Style Guide
+   - Use async/await for asynchronous operations
+   - Implement proper error handling
 
-3. **Environment Setup**
-   ```bash
-   cp .env.example .env
-   # Edit .env with your configuration
-   ```
-
-4. **Start Development Server**
-   ```bash
-   npm run dev
-   ```
-
-## Code Style Guide
-
-### General Guidelines
-
-1. **Naming Conventions**
-   - Use camelCase for variables and functions
-   - Use PascalCase for classes
-   - Use UPPER_CASE for constants
-
-2. **File Naming**
-   - Use camelCase for files
-   - Add type suffix (e.g., userController.js)
-   - Group related files in directories
-
-3. **Code Organization**
-   - One class/component per file
-   - Related utilities in separate files
-   - Clear file/folder structure
-
-### Example Code Structure
-
+2. **Example Code Style**
 ```javascript
-// Controller Example
-class ChatMessageController {
-  constructor(messageService) {
-    this.messageService = messageService;
-  }
-
-  async handleMessage(req, res) {
-    try {
-      const result = await this.messageService.processMessage(req.body);
-      res.json(result);
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
+// Good
+async function getUserHistory(userId) {
+  try {
+    const history = await UserHistory.find({ userId });
+    return history;
+  } catch (error) {
+    logger.error('Failed to fetch user history:', error);
+    throw new Error('Database operation failed');
   }
 }
 
-// Service Example
-class MessageService {
-  constructor(repository) {
-    this.repository = repository;
-  }
-
-  async processMessage(messageData) {
-    // Implementation
-  }
+// Bad
+function getUserHistory(userId) {
+  return UserHistory.find({ userId })
+    .then(history => history)
+    .catch(error => {
+      console.log(error);
+      throw error;
+    });
 }
 ```
+
+### Code Documentation
+
+1. **JSDoc Comments**
+```javascript
+/**
+ * Determines moderation action based on content analysis
+ * @param {Object} analysis - Content analysis results
+ * @param {Object} context - Moderation context
+ * @param {Object} userHistory - User's moderation history
+ * @returns {Promise<string>} Determined moderation action
+ * @throws {Error} If analysis is invalid
+ */
+async function determineAction(analysis, context, userHistory) {
+  // Implementation
+}
+```
+
+2. **Inline Comments**
+- Use for complex logic explanation
+- Avoid obvious comments
+- Keep comments up to date
 
 ## Testing
 
-### Running Tests
-
-```bash
-# Run all tests
-npm test
-
-# Run specific test file
-npm test -- tests/controllers/messageController.test.js
-
-# Run with coverage
-npm run test:coverage
-```
-
-### Writing Tests
+### Unit Tests
 
 ```javascript
-describe('ChatMessageController', () => {
-  let controller;
-  let mockService;
+// Example test using Jest
+describe('ContentModerator', () => {
+  describe('determineAction', () => {
+    it('should escalate action for repeat offenders', async () => {
+      const moderator = new ContentModerator();
+      const analysis = {
+        highestSeverity: 0.6,
+        flaggedCategory: 'harassment'
+      };
+      const context = { channelType: 'normal' };
+      const userHistory = {
+        recentInfractions: { warns: 3 }
+      };
 
-  beforeEach(() => {
-    mockService = {
-      processMessage: jest.fn()
-    };
-    controller = new ChatMessageController(mockService);
-  });
+      const action = await moderator.determineAction(
+        analysis,
+        context,
+        userHistory
+      );
 
-  it('should handle message processing', async () => {
-    // Test implementation
+      expect(action).toBe(ModAction.MUTE);
+    });
   });
 });
 ```
 
-## API Development
-
-### Adding New Endpoints
-
-1. **Create Route**
-   ```javascript
-   // src/routes/newFeature.js
-   const express = require('express');
-   const router = express.Router();
-   const controller = new FeatureController();
-
-   router.post('/', controller.handleRequest);
-   
-   module.exports = router;
-   ```
-
-2. **Create Controller**
-   ```javascript
-   // src/controllers/featureController.js
-   class FeatureController {
-     async handleRequest(req, res) {
-       try {
-         // Implementation
-       } catch (error) {
-         // Error handling
-       }
-     }
-   }
-   ```
-
-3. **Register Route**
-   ```javascript
-   // src/index.js
-   app.use('/api/feature', require('./routes/newFeature'));
-   ```
-
-### Error Handling
+### Integration Tests
 
 ```javascript
-class CustomError extends Error {
-  constructor(message, statusCode) {
+describe('Moderation API', () => {
+  it('should moderate content successfully', async () => {
+    const response = await request(app)
+      .post('/api/moderate')
+      .set('x-api-key', testApiKey)
+      .set('x-user-id', 'test-user')
+      .send({
+        content: 'test content',
+        channelId: 'test-channel'
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveProperty('action');
+  });
+});
+```
+
+## Error Handling
+
+### Best Practices
+
+1. **Custom Error Classes**
+```javascript
+class ModrationError extends Error {
+  constructor(message, code) {
     super(message);
-    this.statusCode = statusCode;
-  }
-}
-
-// Usage in controllers
-try {
-  // Implementation
-} catch (error) {
-  if (error instanceof CustomError) {
-    res.status(error.statusCode).json({ error: error.message });
-  } else {
-    res.status(500).json({ error: 'Internal server error' });
+    this.name = 'ModrationError';
+    this.code = code;
   }
 }
 ```
 
-## Database Operations
-
-### MongoDB with Mongoose
-
+2. **Error Response Format**
 ```javascript
-// Model Definition
-const messageSchema = new mongoose.Schema({
-  content: { type: String, required: true },
-  userId: { type: String, required: true },
-  timestamp: { type: Date, default: Date.now }
-});
-
-// Repository Operations
-class MessageRepository {
-  async create(messageData) {
-    return await Message.create(messageData);
-  }
-
-  async findById(id) {
-    return await Message.findById(id);
-  }
+{
+  message: 'Human-readable error message',
+  error: 'Error identifier',
+  details: {} // Additional error context
 }
 ```
+
+## Git Workflow
+
+### Branching Strategy
+
+1. **Branch Names**
+   - feature/description
+   - bugfix/description
+   - hotfix/description
+   - release/version
+
+2. **Commit Messages**
+```
+type(scope): description
+
+[optional body]
+
+[optional footer]
+```
+
+Types:
+- feat: New feature
+- fix: Bug fix
+- docs: Documentation
+- style: Formatting
+- refactor: Code restructuring
+- test: Adding tests
+- chore: Maintenance
+
+### Pull Request Process
+
+1. **PR Template**
+```markdown
+## Description
+Brief description of changes
+
+## Type of Change
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Breaking change
+- [ ] Documentation update
+
+## Testing
+Description of testing performed
+
+## Checklist
+- [ ] Tests added/updated
+- [ ] Documentation updated
+- [ ] Code follows style guide
+- [ ] All tests passing
+```
+
+## Performance Guidelines
+
+### Database Operations
+
+1. **Query Optimization**
+```javascript
+// Good
+const user = await User.findOne({ id }).select('name email');
+
+// Bad
+const user = await User.findOne({ id });
+```
+
+2. **Indexing**
+```javascript
+// Create compound index
+db.collection.createIndex({ field1: 1, field2: -1 });
+```
+
+### API Performance
+
+1. **Response Time**
+   - Target < 100ms for API responses
+   - Use caching where appropriate
+   - Implement pagination
+
+2. **Memory Management**
+   - Monitor memory usage
+   - Implement garbage collection
+   - Use streams for large data
 
 ## Debugging
 
-### Debug Configuration
+### Tools and Techniques
 
-```json
+1. **Logging**
+```javascript
+const logger = require('./logger');
+
+logger.debug('Debug message', { context: 'additional info' });
+logger.info('Info message');
+logger.error('Error message', error);
+```
+
+2. **Debug Configuration**
+```javascript
 {
   "version": "0.2.0",
   "configurations": [
     {
       "type": "node",
       "request": "launch",
-      "name": "Debug API",
+      "name": "Debug Server",
       "program": "${workspaceFolder}/src/index.js"
+    }
+  ]
+}
+```
+
+## Deployment
+
+### Process
+
+1. **Pre-deployment Checklist**
+   - Run all tests
+   - Update documentation
+   - Check dependencies
+   - Review security
+
+2. **Deployment Steps**
+   - Tag release
+   - Build assets
+   - Run migrations
+   - Deploy code
+   - Verify deployment
+
+## Contributing
+
+### Process
+
+1. Fork the repository
+2. Create your feature branch
+3. Commit your changes
+4. Push to the branch
+5. Create a Pull Request
+
+### Guidelines
+
+1. Follow the code style guide
+2. Add/update tests as needed
+3. Update documentation
+4. Keep PRs focused and atomic

@@ -1,190 +1,298 @@
 # Configuration Guide
 
-This guide details all configuration options available in the Galaxy Moderation API.
+## Environment Configuration
 
-## Configuration Methods
+The system uses environment variables for configuration. Create a `.env` file in the root directory:
 
-The application supports two configuration methods:
-
-1. Environment Variables (Recommended)
-2. Configuration File (Fallback)
-
-## Environment Variables
-
-Create a `.env` file in the root directory with the following variables:
-
-```plaintext
+```env
 # Server Configuration
-PORT=3000                            # Port number for the API server
-NODE_ENV=development                 # Environment (development/production)
+PORT=3000
+NODE_ENV=development
 
 # Authentication
-JWT_SECRET=your_jwt_secret_here      # Secret for signing JWT tokens
-SESSION_SECRET=your_session_secret   # Secret for session management
-OPENAI_KEY=your_openai_api_key_here # OpenAI API key for moderation
+API_KEY=your_api_key_here
+SESSION_SECRET=your_session_secret_here
+
+# External Services
+OPENAI_KEY=your_openai_api_key_here
 
 # Database
-DATABASE_URI=your_mongodb_uri_here   # MongoDB connection string
+DATABASE_URI=mongodb://localhost:27017/galaxyguard
 ```
 
-## Configuration File
+## Moderation Configuration
 
-If environment variables are not set, the application falls back to `src/config/config.json`:
+Located in `src/config/config.js`, the moderation settings control the behavior of the content moderation system.
 
-```json
-{
-  "port": 3000,
-  "oauth": {
-    "tokenExpiration": 3600,
-    "refreshTokenExpiration": 2592000,
-    "allowedScopes": ["read", "write", "admin"]
+### Severity Thresholds
+
+```javascript
+thresholds: {
+  hate: {
+    low: 0.3,
+    medium: 0.6,
+    high: 0.8
   },
-  "openaiKey": "your_openai_api_key_here",
-  "databaseUri": "your_mongodb_uri_here",
-  "environment": "development"
+  harassment: {
+    low: 0.3,
+    medium: 0.6,
+    high: 0.8
+  },
+  'self-harm': {
+    low: 0.2,
+    medium: 0.5,
+    high: 0.7
+  },
+  sexual: {
+    low: 0.3,
+    medium: 0.6,
+    high: 0.8
+  },
+  violence: {
+    low: 0.3,
+    medium: 0.6,
+    high: 0.8
+  }
 }
 ```
 
-## Configuration Options Explained
+### Context Modifiers
 
-### Server Configuration
-
-| Option | Description | Default | Required |
-|--------|-------------|---------|----------|
-| PORT | Server port number | 3000 | No |
-| NODE_ENV | Environment setting | development | No |
-
-### Authentication Configuration
-
-| Option | Description | Default | Required |
-|--------|-------------|---------|----------|
-| JWT_SECRET | Secret for JWT token signing | None | Yes |
-| SESSION_SECRET | Secret for session management | None | Yes |
-| OPENAI_KEY | OpenAI API key for moderation | None | Yes |
-
-### OAuth Configuration
-
-| Option | Description | Default | Required |
-|--------|-------------|---------|----------|
-| tokenExpiration | Token lifetime in seconds | 3600 | No |
-| refreshTokenExpiration | Refresh token lifetime in seconds | 2592000 | No |
-| allowedScopes | Array of allowed OAuth scopes | ["read", "write", "admin"] | No |
-
-### Database Configuration
-
-| Option | Description | Default | Required |
-|--------|-------------|---------|----------|
-| DATABASE_URI | MongoDB connection string | None | Yes |
-
-## Environment-Specific Configuration
-
-### Development Environment
-```plaintext
-NODE_ENV=development
-PORT=3000
+```javascript
+contextModifiers: {
+  sensitiveChannel: 0.2,    // Increase severity in sensitive channels
+  trustedUser: 0.1,         // Decrease severity for trusted users
+  newUser: 0.2              // Increase severity for new users
+}
 ```
-- Detailed error messages
-- Debug logging enabled
-- CORS allows all origins
-- Token expiration extended for testing
 
-### Production Environment
-```plaintext
-NODE_ENV=production
-PORT=80
+### Strike System
+
+```javascript
+strikes: {
+  warn: {
+    limit: 3,              // Warnings before escalation
+    duration: '30d'        // Strike duration
+  },
+  mute: {
+    limit: 2,              // Mutes before escalation
+    duration: '7d'         // Mute duration
+  },
+  tempBan: {
+    limit: 2,              // Temp bans before permanent ban
+    duration: '30d'        // Ban duration
+  }
+}
 ```
-- Limited error information
-- Production-level logging
-- Strict CORS settings
-- Enhanced security measures
-- Standard token expiration
 
-## Security Considerations
+## Database Configuration
 
-1. **OAuth Secrets**
-   - Use strong, unique secrets for JWT and sessions
-   - Never commit secrets to version control
-   - Rotate secrets periodically
-   - Use secure secret generation methods
+### Connection Options
 
-2. **Database Security**
-   - Use strong MongoDB credentials
-   - Enable MongoDB authentication
-   - Restrict database access to necessary IPs
-   - Implement proper indexes for OAuth collections
+```javascript
+// src/config/db.js
+const dbConfig = {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+  connectTimeoutMS: 10000,
+  poolSize: 10,
+  socketTimeoutMS: 45000,
+  family: 4
+};
+```
 
-3. **Environment Variables**
-   - Use `.env` file for local development
-   - Use secure secrets management in production
-   - Keep `.env` in `.gitignore`
-   - Separate secrets for different environments
+### Indexes
+
+Important indexes for performance:
+
+```javascript
+// User History Collection
+db.userHistory.createIndex({ userId: 1, timestamp: -1 });
+db.userHistory.createIndex({ userId: 1, action: 1 });
+
+// Chat Messages Collection
+db.chatMessages.createIndex({ channelId: 1, timestamp: -1 });
+db.chatMessages.createIndex({ userId: 1, timestamp: -1 });
+```
+
+## Rate Limiting
+
+Configure rate limits in `src/config/config.js`:
+
+```javascript
+rateLimits: {
+  api: {
+    windowMs: 15 * 60 * 1000,  // 15 minutes
+    max: 100                    // requests per window
+  },
+  moderation: {
+    windowMs: 60 * 1000,       // 1 minute
+    max: 30                     // moderation requests per window
+  }
+}
+```
 
 ## Logging Configuration
 
-Logging levels can be configured through environment variables:
+### Log Levels
 
-```plaintext
-LOG_LEVEL=info    # Options: error, warn, info, debug
-LOG_FORMAT=json   # Options: json, text
+```javascript
+logging: {
+  level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+  format: 'json',
+  timestamps: true
+}
 ```
 
-## Rate Limiting Configuration
+### Log Categories
 
-Rate limiting can be configured through environment variables:
-
-```plaintext
-RATE_LIMIT_WINDOW=15    # Time window in minutes
-RATE_LIMIT_MAX=100      # Maximum requests per window
+```javascript
+logCategories: {
+  moderation: true,      // Log moderation decisions
+  authentication: true,  // Log auth attempts
+  errors: true,         // Log errors
+  requests: false,      // Log all requests
+  database: false       // Log database operations
+}
 ```
 
-## CORS Configuration
+## Channel Settings
 
-CORS settings can be configured through environment variables:
+Default channel configuration:
 
-```plaintext
-CORS_ORIGIN=*           # Allowed origins
-CORS_METHODS=GET,POST   # Allowed methods
+```javascript
+channelDefaults: {
+  sensitivityLevel: 'medium',
+  autoModEnabled: true,
+  customRules: [],
+  whitelistedUsers: [],
+  blacklistedTerms: []
+}
 ```
 
-## OAuth Client Management
+## Cache Configuration
 
-OAuth client credentials can be managed through environment variables:
-
-```plaintext
-ADMIN_CLIENT_ID=admin       # Admin client ID for management
-ADMIN_CLIENT_SECRET=secret  # Admin client secret
+```javascript
+cache: {
+  userHistory: {
+    ttl: 300,           // 5 minutes
+    max: 1000          // Maximum entries
+  },
+  channelSettings: {
+    ttl: 600,           // 10 minutes
+    max: 100           // Maximum entries
+  }
+}
 ```
 
-## Troubleshooting
+## OAuth Configuration
 
-### Common Configuration Issues
+```javascript
+oauth: {
+  providers: {
+    twitch: {
+      enabled: true,
+      scopes: ['user:read:email']
+    },
+    discord: {
+      enabled: true,
+      scopes: ['identify', 'email']
+    }
+  },
+  sessionDuration: '24h'
+}
+```
 
-1. **Database Connection Failures**
-   - Check DATABASE_URI format
-   - Verify MongoDB credentials
-   - Check network connectivity
-   - Verify OAuth collections exist
+## Custom Rules
 
-2. **Authentication Failures**
-   - Verify JWT_SECRET is set
-   - Check token expiration
-   - Verify client credentials
-   - Check scope permissions
+Example of custom moderation rules:
 
-3. **Port Conflicts**
-   - Check if PORT is already in use
-   - Verify permissions for port binding
-   - Use alternative port if needed
+```javascript
+customRules: [
+  {
+    name: 'link_filter',
+    pattern: /https?:\/\/[^\s]+/,
+    action: 'REVIEW'
+  },
+  {
+    name: 'caps_filter',
+    test: (content) => {
+      const upperCount = content.replace(/[^A-Z]/g, '').length;
+      const totalCount = content.length;
+      return upperCount / totalCount > 0.7;
+    },
+    action: 'WARN'
+  }
+]
+```
 
-## Best Practices
+## Performance Tuning
 
-1. Use environment variables in production
-2. Keep sensitive data out of version control
-3. Implement proper error handling
-4. Monitor configuration changes
-5. Document all custom configurations
-6. Regular security audits
-7. Backup configurations securely
-8. Rotate secrets periodically
-9. Monitor token usage and expiration
-10. Implement proper client credential management
+### Memory Limits
+
+```javascript
+performance: {
+  maxRequestSize: '1mb',
+  maxConcurrentRequests: 100,
+  timeout: 5000
+}
+```
+
+### Database Optimization
+
+```javascript
+database: {
+  poolSize: 10,
+  writeTimeout: 2500,
+  readTimeout: 5000,
+  maxQueryTime: 2000
+}
+```
+
+## Development Tools
+
+```javascript
+development: {
+  debug: true,
+  stackTraces: true,
+  mockOpenAI: false,
+  testMode: false
+}
+```
+
+## Monitoring Configuration
+
+```javascript
+monitoring: {
+  metrics: {
+    enabled: true,
+    interval: 60000
+  },
+  alerts: {
+    errorThreshold: 50,
+    latencyThreshold: 2000
+  }
+}
+```
+
+## Configuration Best Practices
+
+1. **Environment Variables**
+   - Use `.env` for sensitive values
+   - Keep different configs for dev/prod
+   - Regular rotation of secrets
+
+2. **Performance**
+   - Monitor and adjust rate limits
+   - Optimize database indexes
+   - Configure appropriate cache TTLs
+
+3. **Security**
+   - Regular review of thresholds
+   - Audit logging configuration
+   - Update OAuth scopes as needed
+
+4. **Maintenance**
+   - Document all configuration changes
+   - Test changes in development
+   - Monitor impact of adjustments
