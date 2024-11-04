@@ -6,293 +6,132 @@ The system uses environment variables for configuration. Create a `.env` file in
 
 ```env
 # Server Configuration
-PORT=3000
-NODE_ENV=development
+PORT=3000                           # Port number for the server to listen on
+NODE_ENV=development               # Environment mode: development or production
 
-# Authentication
-API_KEY=your_api_key_here
-SESSION_SECRET=your_session_secret_here
-
-# External Services
-OPENAI_KEY=your_openai_api_key_here
+# Security
+JWT_SECRET=your_jwt_secret_here    # Secret key for JWT token generation/validation
+SESSION_SECRET=your_session_secret  # Secret key for session management
 
 # Database
-DATABASE_URI=mongodb://localhost:27017/galaxyguard
+DATABASE_URI=mongodb://localhost:27017/galaxy    # MongoDB connection string
+
+# OpenAI Configuration
+OPENAI_KEY=your_openai_api_key_here             # OpenAI API key for moderation services
 ```
 
-## Moderation Configuration
+## Core Configuration
 
-Located in `src/config/config.js`, the moderation settings control the behavior of the content moderation system.
+Located in `src/config/config.js`, the configuration defines the behavior of the moderation system:
 
-### Severity Thresholds
+### OAuth Configuration
+
+```javascript
+oauth: {
+  tokenExpiration: 3600,            // Token expiration in seconds (1 hour)
+  refreshTokenExpiration: 2592000,  // Refresh token expiration (30 days)
+  allowedScopes: [
+    "read",
+    "write",
+    "admin"
+  ]
+}
+```
+
+### Moderation Configuration
+
+#### Severity Thresholds
 
 ```javascript
 thresholds: {
   hate: {
-    low: 0.3,
-    medium: 0.6,
-    high: 0.8
+    low: 0.4,
+    medium: 0.7,
+    high: 0.85
   },
   harassment: {
-    low: 0.3,
-    medium: 0.6,
-    high: 0.8
-  },
-  'self-harm': {
-    low: 0.2,
-    medium: 0.5,
-    high: 0.7
+    low: 0.4,
+    medium: 0.7,
+    high: 0.85
   },
   sexual: {
+    low: 0.5,
+    medium: 0.75,
+    high: 0.9
+  },
+  violence: {
+    low: 0.5,
+    medium: 0.75,
+    high: 0.9
+  },
+  "self-harm": {
     low: 0.3,
     medium: 0.6,
     high: 0.8
   },
-  violence: {
-    low: 0.3,
-    medium: 0.6,
-    high: 0.8
+  spam: {
+    low: 0.6,
+    medium: 0.8,
+    high: 0.9
   }
 }
 ```
 
-### Context Modifiers
-
-```javascript
-contextModifiers: {
-  sensitiveChannel: 0.2,    // Increase severity in sensitive channels
-  trustedUser: 0.1,         // Decrease severity for trusted users
-  newUser: 0.2              // Increase severity for new users
-}
-```
-
-### Strike System
+#### Strike System
 
 ```javascript
 strikes: {
   warn: {
-    limit: 3,              // Warnings before escalation
-    duration: '30d'        // Strike duration
+    limit: 3,        // Number of warnings before escalation
+    decay: "7d"      // Strike decay period
   },
   mute: {
-    limit: 2,              // Mutes before escalation
-    duration: '7d'         // Mute duration
+    limit: 2,        // Number of mutes before escalation
+    decay: "30d"     // Strike decay period
   },
   tempBan: {
-    limit: 2,              // Temp bans before permanent ban
-    duration: '30d'        // Ban duration
+    limit: 2,        // Number of temp bans before permanent ban
+    decay: "90d"     // Strike decay period
   }
 }
 ```
 
-## Database Configuration
-
-### Connection Options
+#### Action Durations
 
 ```javascript
-// src/config/db.js
-const dbConfig = {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-  connectTimeoutMS: 10000,
-  poolSize: 10,
-  socketTimeoutMS: 45000,
-  family: 4
-};
-```
-
-### Indexes
-
-Important indexes for performance:
-
-```javascript
-// User History Collection
-db.userHistory.createIndex({ userId: 1, timestamp: -1 });
-db.userHistory.createIndex({ userId: 1, action: 1 });
-
-// Chat Messages Collection
-db.chatMessages.createIndex({ channelId: 1, timestamp: -1 });
-db.chatMessages.createIndex({ userId: 1, timestamp: -1 });
-```
-
-## Rate Limiting
-
-Configure rate limits in `src/config/config.js`:
-
-```javascript
-rateLimits: {
-  api: {
-    windowMs: 15 * 60 * 1000,  // 15 minutes
-    max: 100                    // requests per window
-  },
-  moderation: {
-    windowMs: 60 * 1000,       // 1 minute
-    max: 30                     // moderation requests per window
-  }
+durations: {
+  mute: 24,         // Mute duration in hours
+  tempBan: 168      // Temporary ban duration in hours (1 week)
 }
 ```
 
-## Logging Configuration
+#### Context Modifiers
 
-### Log Levels
-
-```javascript
-logging: {
-  level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
-  format: 'json',
-  timestamps: true
-}
-```
-
-### Log Categories
+These modifiers adjust the severity of content based on context:
 
 ```javascript
-logCategories: {
-  moderation: true,      // Log moderation decisions
-  authentication: true,  // Log auth attempts
-  errors: true,         // Log errors
-  requests: false,      // Log all requests
-  database: false       // Log database operations
-}
-```
-
-## Channel Settings
-
-Default channel configuration:
-
-```javascript
-channelDefaults: {
-  sensitivityLevel: 'medium',
-  autoModEnabled: true,
-  customRules: [],
-  whitelistedUsers: [],
-  blacklistedTerms: []
-}
-```
-
-## Cache Configuration
-
-```javascript
-cache: {
-  userHistory: {
-    ttl: 300,           // 5 minutes
-    max: 1000          // Maximum entries
-  },
-  channelSettings: {
-    ttl: 600,           // 10 minutes
-    max: 100           // Maximum entries
-  }
-}
-```
-
-## OAuth Configuration
-
-```javascript
-oauth: {
-  providers: {
-    twitch: {
-      enabled: true,
-      scopes: ['user:read:email']
-    },
-    discord: {
-      enabled: true,
-      scopes: ['identify', 'email']
-    }
-  },
-  sessionDuration: '24h'
-}
-```
-
-## Custom Rules
-
-Example of custom moderation rules:
-
-```javascript
-customRules: [
-  {
-    name: 'link_filter',
-    pattern: /https?:\/\/[^\s]+/,
-    action: 'REVIEW'
-  },
-  {
-    name: 'caps_filter',
-    test: (content) => {
-      const upperCount = content.replace(/[^A-Z]/g, '').length;
-      const totalCount = content.length;
-      return upperCount / totalCount > 0.7;
-    },
-    action: 'WARN'
-  }
-]
-```
-
-## Performance Tuning
-
-### Memory Limits
-
-```javascript
-performance: {
-  maxRequestSize: '1mb',
-  maxConcurrentRequests: 100,
-  timeout: 5000
-}
-```
-
-### Database Optimization
-
-```javascript
-database: {
-  poolSize: 10,
-  writeTimeout: 2500,
-  readTimeout: 5000,
-  maxQueryTime: 2000
-}
-```
-
-## Development Tools
-
-```javascript
-development: {
-  debug: true,
-  stackTraces: true,
-  mockOpenAI: false,
-  testMode: false
-}
-```
-
-## Monitoring Configuration
-
-```javascript
-monitoring: {
-  metrics: {
-    enabled: true,
-    interval: 60000
-  },
-  alerts: {
-    errorThreshold: 50,
-    latencyThreshold: 2000
-  }
+contextModifiers: {
+  sensitiveChannel: 0.2,      // Increase severity in sensitive channels
+  repeatOffense: 0.3,         // Increase severity for repeat offenders
+  newUser: 0.1,              // Increase severity for new users
+  trustedUser: -0.2,         // Decrease severity for trusted users
+  highActivityPeriod: 0.15    // Increase severity during high activity
 }
 ```
 
 ## Configuration Best Practices
 
 1. **Environment Variables**
-   - Use `.env` for sensitive values
-   - Keep different configs for dev/prod
-   - Regular rotation of secrets
+   - Keep sensitive information in `.env`
+   - Use different configurations for development and production
+   - Regularly rotate secrets
 
-2. **Performance**
-   - Monitor and adjust rate limits
-   - Optimize database indexes
-   - Configure appropriate cache TTLs
+2. **Security**
+   - Regularly review moderation thresholds
+   - Monitor strike system effectiveness
+   - Keep OAuth token expirations reasonable
 
-3. **Security**
-   - Regular review of thresholds
-   - Audit logging configuration
-   - Update OAuth scopes as needed
-
-4. **Maintenance**
-   - Document all configuration changes
+3. **Maintenance**
+   - Document configuration changes
    - Test changes in development
-   - Monitor impact of adjustments
+   - Monitor impact of threshold adjustments

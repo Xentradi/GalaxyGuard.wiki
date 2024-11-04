@@ -2,8 +2,8 @@
 
 ## Authentication
 
-All API endpoints require authentication using:
-- `x-api-key` header: Your API key
+All API endpoints require authentication using JWT tokens:
+- `Authorization` header: Bearer token
 - `x-user-id` header: User identifier
 
 ## Endpoints
@@ -26,14 +26,15 @@ Moderates content using OpenAI's moderation endpoint.
 ```json
 {
   "message": "Content moderated successfully",
-  "action": "ALLOW|REVIEW|WARN|MUTE|TEMP_BAN|PERM_BAN",
+  "action": "ALLOW|WARN|MUTE|TEMP_BAN",
   "analysis": {
     "categories": {
       "hate": "none|low|medium|high",
       "harassment": "none|low|medium|high",
       "self-harm": "none|low|medium|high",
       "sexual": "none|low|medium|high",
-      "violence": "none|low|medium|high"
+      "violence": "none|low|medium|high",
+      "spam": "none|low|medium|high"
     },
     "highestSeverity": 0.0,
     "flaggedCategory": "string"
@@ -44,8 +45,8 @@ Moderates content using OpenAI's moderation endpoint.
 
 ### Chat Messages
 
-#### POST /api/chat/message
-Stores a chat message with moderation results.
+#### POST /api/messages
+Stores a new chat message.
 
 **Request:**
 ```json
@@ -64,11 +65,28 @@ Stores a chat message with moderation results.
 }
 ```
 
-#### GET /api/chat/messages
+#### PATCH /api/messages/:messageId/moderation
+Updates the moderation status of a message.
+
+**Request:**
+```json
+{
+  "action": "string",
+  "reason": "string"
+}
+```
+
+**Response:**
+```json
+{
+  "message": "Moderation status updated successfully"
+}
+```
+
+#### GET /api/channels/:channelId/messages
 Retrieves chat messages for a channel.
 
 **Query Parameters:**
-- `channelId` (required): Channel identifier
 - `limit` (optional): Number of messages to return (default: 100)
 - `before` (optional): Timestamp to get messages before
 - `after` (optional): Timestamp to get messages after
@@ -93,78 +111,22 @@ Retrieves chat messages for a channel.
 }
 ```
 
-### User History
-
-#### GET /api/user/history
-Retrieves moderation history for a user.
-
-**Query Parameters:**
-- `userId` (required): User identifier
-- `limit` (optional): Number of records to return (default: 100)
-- `offset` (optional): Number of records to skip (default: 0)
+#### GET /api/training-data
+Retrieves moderated messages for training purposes.
 
 **Response:**
 ```json
 {
-  "history": [
+  "messages": [
     {
-      "timestamp": "string",
-      "action": "string",
-      "reason": "string",
-      "severity": 0.0,
-      "expiresAt": "string"
+      "content": "string",
+      "moderationResult": {
+        "action": "string",
+        "categories": {},
+        "severity": 0.0
+      }
     }
-  ],
-  "stats": {
-    "totalInfractions": 0,
-    "activeStrikes": 0,
-    "trustScore": 0.0
-  }
-}
-```
-
-### Channel Moderation Settings
-
-#### GET /api/moderation/settings
-Retrieves moderation settings for a channel.
-
-**Query Parameters:**
-- `channelId` (required): Channel identifier
-
-**Response:**
-```json
-{
-  "settings": {
-    "sensitivityLevel": "low|medium|high",
-    "autoModEnabled": true,
-    "customRules": [],
-    "whitelistedUsers": [],
-    "blacklistedTerms": []
-  }
-}
-```
-
-#### PUT /api/moderation/settings
-Updates moderation settings for a channel.
-
-**Request:**
-```json
-{
-  "channelId": "string",
-  "settings": {
-    "sensitivityLevel": "low|medium|high",
-    "autoModEnabled": true,
-    "customRules": [],
-    "whitelistedUsers": [],
-    "blacklistedTerms": []
-  }
-}
-```
-
-**Response:**
-```json
-{
-  "message": "Settings updated successfully"
+  ]
 }
 ```
 
@@ -175,8 +137,7 @@ All endpoints may return the following error responses:
 ### 400 Bad Request
 ```json
 {
-  "message": "Error description",
-  "error": "Detailed error message"
+  "message": "Error description"
 }
 ```
 

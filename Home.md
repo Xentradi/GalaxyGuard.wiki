@@ -18,12 +18,12 @@ Galaxy Moderation API is a sophisticated content moderation system that leverage
 ### Core Features
 
 - Real-time content moderation using OpenAI's moderation endpoint
-- Intelligent action determination based on content severity and user history
-- Flexible API endpoints for various moderation needs
-- Channel-specific moderation settings
-- User history tracking and strike system
+- Intelligent action determination based on content severity and context
+- Strike system with configurable decay periods
+- Channel-specific moderation with sensitivity adjustments
+- User history tracking for repeat offense detection
 - Training data collection for AI improvement
-- Secure authentication using OAuth and API keys
+- Secure authentication using JWT tokens
 
 ### Technical Stack
 
